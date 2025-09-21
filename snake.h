@@ -8,6 +8,8 @@
 #include <map>
 #include <deque>
 #include <algorithm>
+#include <fstream>
+#include <sstream>
 using namespace std;
 using std::chrono::system_clock;
 using namespace std::this_thread;
@@ -30,6 +32,76 @@ int compute_new_speed(int foodsEaten, int currentSpeed) {
     return currentSpeed;
 }
 
+// High score management functions
+const string HIGH_SCORES_FILE = "high_scores.txt";
+const int MAX_HIGH_SCORES = 10;
+
+vector<int> load_high_scores() {
+    vector<int> scores;
+    ifstream file(HIGH_SCORES_FILE);
+    if (file.is_open()) {
+        string line;
+        while (getline(file, line) && scores.size() < MAX_HIGH_SCORES) {
+            istringstream iss(line);
+            int score;
+            if (iss >> score) {
+                scores.push_back(score);
+            }
+        }
+        file.close();
+        // Ensure scores are sorted in descending order (highest first)
+        sort(scores.begin(), scores.end(), greater<int>());
+    }
+    return scores;
+}
+
+void save_high_scores(const vector<int>& scores) {
+    ofstream file(HIGH_SCORES_FILE);
+    if (file.is_open()) {
+        for (int score : scores) {
+            file << score << endl;
+        }
+        file.close();
+    }
+}
+
+bool is_high_score(int score, const vector<int>& high_scores) {
+    // Scores are stored in descending order (highest first)
+    // So the last element is the lowest score
+    return high_scores.size() < MAX_HIGH_SCORES || score > high_scores.back();
+}
+
+vector<int> update_high_scores(int new_score) {
+    vector<int> scores = load_high_scores();
+    
+    if (is_high_score(new_score, scores)) {
+        scores.push_back(new_score);
+        sort(scores.begin(), scores.end(), greater<int>());
+        
+        if (scores.size() > MAX_HIGH_SCORES) {
+            scores.resize(MAX_HIGH_SCORES);
+        }
+        
+        save_high_scores(scores);
+    }
+    
+    return scores;
+}
+
+void display_high_scores() {
+    vector<int> scores = load_high_scores();
+    cout << "\nTop 10 High Scores:\n";
+    
+    if (scores.empty()) {
+        cout << "No high scores yet.\n";
+    } else {
+        for (size_t i = 0; i < scores.size(); i++) {
+            cout << (i + 1) << ". " << scores[i] << "\n";
+        }
+    }
+    cout << "\n";
+}
+
 
 void input_handler(){
     // change terminal settings
@@ -48,7 +120,6 @@ void input_handler(){
         }else if (input == 'q'){
             exit(0);
         }
-        // You could add an exit condition here, e.g., if (input == 'q') break;
     }
     tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 }
@@ -93,6 +164,7 @@ pair<int,int> get_next_head(pair<int,int> current, char direction){
 
 void game_play(){
     system("clear");
+    
     deque<pair<int, int>> snake;
     snake.push_back(make_pair(0,0));
 
@@ -111,6 +183,10 @@ void game_play(){
         if (find(snake.begin(), snake.end(), head) != snake.end()) {
             system("clear");
             cout << "Game Over - You hit yourself!\nFinal Score: " << score << endl;
+            
+            // Update and display high scores
+            update_high_scores(score);
+            display_high_scores();
             exit(0);
         }
 
@@ -118,6 +194,10 @@ void game_play(){
         if (head.first == poison.first && head.second == poison.second){
             system("clear");
             cout << "Game Over - You ate poison!\nFinal Score: " << score << endl;
+            
+            // Update and display high scores
+            update_high_scores(score);
+            display_high_scores();
             exit(0);
         }
 

@@ -68,6 +68,18 @@ TEST(SnakeBehaviour, PoisonCellNotInSnake) {
     }
 }
 
+// High score tests
+TEST(HighScoreBehaviour, IsHighScoreWithEmptyList) {
+    std::vector<int> empty_scores;
+    EXPECT_TRUE(is_high_score(100, empty_scores));
+}
+
+TEST(HighScoreBehaviour, IsHighScoreWithFullList) {
+    std::vector<int> scores = {1000, 900, 800, 700, 600, 500, 400, 300, 200, 100};
+    EXPECT_TRUE(is_high_score(150, scores));  // Should replace lowest score
+    EXPECT_FALSE(is_high_score(50, scores));  // Too low
+}
+
 
 /** 
  * g++ -o my_tests snake_test.cpp -lgtest -lgtest_main -pthread;
