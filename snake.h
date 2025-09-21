@@ -13,6 +13,23 @@ using std::chrono::system_clock;
 using namespace std::this_thread;
 char direction='r';
 
+// helper to generate random cell not occupied by snake
+pair<int,int> random_cell_excluding(const deque<pair<int,int>> &snake) {
+    pair<int,int> p;
+    do {
+        p = make_pair(rand()%10, rand()%10);
+    } while(find(snake.begin(), snake.end(), p) != snake.end());
+    return p;
+}
+
+// helper function for speed calculation (used in tests)
+int compute_new_speed(int foodsEaten, int currentSpeed) {
+    if(foodsEaten%10==0 && currentSpeed>100) {
+        return currentSpeed - 50;
+    }
+    return currentSpeed;
+}
+
 
 void input_handler(){
     // change terminal settings
@@ -37,19 +54,23 @@ void input_handler(){
 }
 
 
-void render_game(int size, deque<pair<int, int>> &snake, pair<int, int> food){
+void render_game(int size, deque<pair<int, int>> &snake, 
+                 pair<int, int> food, pair<int,int> poison, int score){
     for(size_t i=0;i<size;i++){
         for(size_t j=0;j<size;j++){
             if (i == food.first && j == food.second){
-                cout << "🍎";
-            }else if (find(snake.begin(), snake.end(), make_pair(int(i), int(j))) != snake.end()) {
+                cout << "🍎"; // normal food
+            } else if (i == poison.first && j == poison.second){
+                cout << "💀"; // poison
+            } else if (find(snake.begin(), snake.end(), make_pair(int(i), int(j))) != snake.end()) {
                 cout << "🐍";
-            }else{
+            } else {
                 cout << "⬜";
             }
+        }
+        cout << endl;
     }
-    cout << endl;
-}
+    cout << "Length: " << snake.size() << " | Score: " << score << endl;
 }
 
 pair<int,int> get_next_head(pair<int,int> current, char direction){
@@ -75,27 +96,56 @@ void game_play(){
     deque<pair<int, int>> snake;
     snake.push_back(make_pair(0,0));
 
-    pair<int, int> food = make_pair(rand() % 10, rand() % 10);
+    pair<int, int> food = random_cell_excluding(snake);
+    pair<int, int> poison = random_cell_excluding(snake);
+
+    int score=0;
+    int steps=0;
+    int foodsEaten=0;
+    int speedMs=500; // initial speed in ms
+
     for(pair<int, int> head=make_pair(0,1);; head = get_next_head(head, direction)){
-        // send the cursor to the top
         cout << "\033[H";
-        // check self collision
+
+        // self collision
         if (find(snake.begin(), snake.end(), head) != snake.end()) {
             system("clear");
-            cout << "Game Over" << endl;
+            cout << "Game Over - You hit yourself!\nFinal Score: " << score << endl;
             exit(0);
-        }else if (head.first == food.first && head.second == food.second) {
+        }
+
+        // poison collision
+        if (head.first == poison.first && head.second == poison.second){
+            system("clear");
+            cout << "Game Over - You ate poison!\nFinal Score: " << score << endl;
+            exit(0);
+        }
+
+        // normal food
+        if (head.first == food.first && head.second == food.second) {
             // grow snake
-            food = make_pair(rand() % 10, rand() % 10);
-            snake.push_back(head);            
-        }else{
+            snake.push_back(head); 
+            score +=10;
+            foodsEaten++;
+
+            // speed up every 10 foods eaten
+            if(foodsEaten%10==0 && speedMs>100) speedMs -= 50;
+
+            // new food not on snake
+            food = random_cell_excluding(snake);
+        } else {
             // move snake
             snake.push_back(head);
             snake.pop_front();
         }
-        render_game(10, snake, food);
-        cout << "length of snake: " << snake.size() << endl;
-    
-        sleep_for(500ms);
+
+        // move poison every few steps
+        steps++;
+        if (steps % 10 == 0){ 
+            poison = random_cell_excluding(snake);
+        }
+
+        render_game(10, snake, food, poison, score);
+        sleep_for(std::chrono::milliseconds(speedMs));
     }
 }
