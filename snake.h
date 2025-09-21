@@ -1,3 +1,4 @@
+// snake.h
 #include <iostream>
 #include <vector>
 #include <chrono>
@@ -8,10 +9,12 @@
 #include <map>
 #include <deque>
 #include <algorithm>
+#include <atomic>
 using namespace std;
 using std::chrono::system_clock;
 using namespace std::this_thread;
-char direction='r';
+atomic<char> direction('r');
+atomic<bool> paused(false);
 
 // helper to generate random cell not occupied by snake
 pair<int,int> random_cell_excluding(const deque<pair<int,int>> &snake) {
@@ -39,16 +42,17 @@ void input_handler(){
     // turn off canonical mode and echo
     newt.c_lflag &= ~(ICANON | ECHO);
     tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-    map<char, char> keymap = {{'d', 'r'}, {'a', 'l'}, {'w', 'u'}, {'s', 'd'}, {'q', 'q'}};
+    map<char, char> keymap = {{'d', 'r'}, {'a', 'l'}, {'w', 'u'}, {'s', 'd'}};
     while (true) {
         char input = getchar();
         if (keymap.find(input) != keymap.end()) {
             // This now correctly modifies the single, shared 'direction' variable
             direction = keymap[input];
-        }else if (input == 'q'){
+        } else if (input == 'q'){
             exit(0);
+        } else if (input == ' '){
+            paused = !paused;
         }
-        // You could add an exit condition here, e.g., if (input == 'q') break;
     }
     tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 }
@@ -104,7 +108,10 @@ void game_play(){
     int foodsEaten=0;
     int speedMs=500; // initial speed in ms
 
-    for(pair<int, int> head=make_pair(0,1);; head = get_next_head(head, direction)){
+    for(pair<int, int> head=make_pair(0,1);; head = get_next_head(head, direction.load())){
+        while (paused.load()) {
+            sleep_for(std::chrono::milliseconds(50));
+        }
         cout << "\033[H";
 
         // self collision
